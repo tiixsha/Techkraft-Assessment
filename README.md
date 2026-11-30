@@ -62,7 +62,7 @@ Saved cleaned tickets to data/cleaned_tickets.json
 
 **Assumptions:**
 
-- **First duplicate wins:** If a ticket_id appears more than once, clean_tickets assumes the first occurrence is the valid one to keep.
+- **First valid duplicate wins:** If a ticket_id appears more than once, clean_tickets assumes the first valid occurrence is the one to keep.
 - **English/alphanumeric text:** preprocess_text assumes English queries ([a-z0-9\s], English stop words, and -ing/-ed/-s suffixes).
 - **Expected API fields:** task2_api_client.py assumes each JSONPlaceholder post contains id, title, and body fields.
 

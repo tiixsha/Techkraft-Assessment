@@ -66,10 +66,12 @@ def fetch_posts(url: str = DEFAULT_URL, timeout: int = 10) -> list[dict]:
         logger.warning("Connection error while reaching %s. Returning fallback docs.", url)
     except requests.exceptions.HTTPError as exc:
         logger.warning("HTTP error received (%s). Returning fallback docs.", exc)
+    except requests.exceptions.JSONDecodeError as exc:
+        logger.warning("Failed to decode JSON from %s (%s). Returning fallback docs.", url, exc)
     except requests.exceptions.RequestException as exc:
         logger.warning("Unexpected request failure (%s). Returning fallback docs.", exc)
     except ValueError as exc:
-        logger.warning("Invalid or unexpected JSON response from %s (%s). Returning fallback docs.", url, exc)
+        logger.warning("Unexpected JSON structure from %s (%s). Returning fallback docs.", url, exc)
 
     # Return copies so downstream code cannot accidentally mutate FALLBACK_DOCS
     return [dict(doc) for doc in FALLBACK_DOCS]
