@@ -26,6 +26,18 @@ def test_clean_tickets_dedupes_and_cleans():
     assert result[0]["query"] == "Reset VPN??"
 
 
+def test_clean_tickets_invalid_first_keeps_later_valid():
+    raw = [
+        {"ticket_id": "T-1", "category": "IT", "query": None, "status": "open"},
+        {"ticket_id": "T-1", "category": "IT", "query": "Valid retry", "status": "open"},
+    ]
+
+    result = clean_tickets(raw)
+
+    assert len(result) == 1
+    assert result[0]["query"] == "Valid retry"
+
+
 def test_preprocess_text_and_stemming():
     text = "How is my Wi-Fi flickering after updates?"
 
@@ -78,3 +90,61 @@ def test_fetch_posts_returns_fallback_on_timeout():
 
     assert len(docs) == 2
     assert set(docs[0].keys()) == {"doc_id", "title", "content", "word_count"}
+
+
+def test_fetch_posts_returns_fallback_on_connection_error():
+    with patch(
+        "task2_api_client.requests.get",
+        side_effect=requests.exceptions.ConnectionError("unreachable"),
+    ):
+        docs = fetch_posts("https://example.com/posts", timeout=1)
+
+    assert len(docs) == 2
+    assert docs[0]["doc_id"] == -1
+
+
+def test_fetch_posts_returns_fallback_on_http_error():
+    mock_response = Mock()
+    mock_response.raise_for_status.side_effect = requests.exceptions.HTTPError("500 Server Error")
+
+    with patch("task2_api_client.requests.get", return_value=mock_response):
+        docs = fetch_posts("https://example.com/posts", timeout=1)
+
+    assert len(docs) == 2
+    assert docs[0]["doc_id"] == -1
+
+
+def test_fetch_posts_returns_fallback_on_invalid_json():
+    mock_response = Mock()
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.side_effect = ValueError("No JSON")
+
+    with patch("task2_api_client.requests.get", return_value=mock_response):
+        docs = fetch_posts("https://example.com/posts", timeout=1)
+
+    assert len(docs) == 2
+    assert docs[0]["doc_id"] == -1
+
+
+def test_fetch_posts_returns_fallback_on_non_list_json():
+    mock_response = Mock()
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = {"message": "unexpected object"}
+
+    with patch("task2_api_client.requests.get", return_value=mock_response):
+        docs = fetch_posts("https://example.com/posts", timeout=1)
+
+    assert len(docs) == 2
+    assert docs[0]["doc_id"] == -1
+
+
+def test_fetch_posts_returns_fallback_on_missing_post_fields():
+    mock_response = Mock()
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = [{"id": 1, "title": "Missing body"}]
+
+    with patch("task2_api_client.requests.get", return_value=mock_response):
+        docs = fetch_posts("https://example.com/posts", timeout=1)
+
+    assert len(docs) == 2
+    assert docs[0]["doc_id"] == -1
