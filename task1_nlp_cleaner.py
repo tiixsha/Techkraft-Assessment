@@ -29,10 +29,9 @@ def clean_tickets(tickets: list[dict]) -> list[dict]:
     for ticket in tickets:
         ticket_id = ticket.get("ticket_id")
 
-        # Keeping only the first occurrence of each ticket id
+        # Skipping ticket ids we have already kept
         if ticket_id in seen_ids:
             continue
-        seen_ids.add(ticket_id)
 
         raw_query = ticket.get("query")
         if not isinstance(raw_query, str):
@@ -45,6 +44,9 @@ def clean_tickets(tickets: list[dict]) -> list[dict]:
         # Skipping tickets whose query is empty or whitespace-only
         if not cleaned_query:
             continue
+
+        # Keeping only the first valid occurrence of each ticket id
+        seen_ids.add(ticket_id)
 
         # Copying the dict so we don't mutate the original input data
         cleaned_ticket = dict(ticket)
