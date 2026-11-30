@@ -34,14 +34,24 @@ def fetch_posts(url: str = DEFAULT_URL, timeout: int = 10) -> list[dict]:
         # Raise HTTPError for 4xx/5xx responses so they are handled as failures
         response.raise_for_status()
         posts = response.json()
+        if not isinstance(posts, list):
+            raise ValueError("Expected a JSON list of posts")
 
         cleaned_posts = []
         for post in posts[:5]:
-            body = post["body"]
+            if not isinstance(post, dict):
+                raise ValueError("Expected each post to be a JSON object")
+
+            post_id = post.get("id")
+            title = post.get("title")
+            body = post.get("body")
+            if post_id is None or not isinstance(title, str) or not isinstance(body, str):
+                raise ValueError("Post is missing required fields (id, title, body)")
+
             cleaned_posts.append(
                 {
-                    "doc_id": post["id"],
-                    "title": post["title"].strip(),
+                    "doc_id": post_id,
+                    "title": title.strip(),
                     "content": body.replace("\n", " ").strip(),
                     "word_count": len(body.split()),
                 }
@@ -58,8 +68,8 @@ def fetch_posts(url: str = DEFAULT_URL, timeout: int = 10) -> list[dict]:
         logger.warning("HTTP error received (%s). Returning fallback docs.", exc)
     except requests.exceptions.RequestException as exc:
         logger.warning("Unexpected request failure (%s). Returning fallback docs.", exc)
-    except ValueError:
-        logger.warning("Failed to parse JSON response from %s. Returning fallback docs.", url)
+    except ValueError as exc:
+        logger.warning("Invalid or unexpected JSON response from %s (%s). Returning fallback docs.", url, exc)
 
     # Return copies so downstream code cannot accidentally mutate FALLBACK_DOCS
     return [dict(doc) for doc in FALLBACK_DOCS]
